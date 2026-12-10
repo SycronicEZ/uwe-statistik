@@ -3,7 +3,7 @@ name: Zahlen holen
 
 on:
   schedule:
-    - cron: "7 * * * *"   # jede Stunde um xx:07 (UTC; GitHub startet manchmal etwas später)
+    - cron: "23,53 * * * *"   # zweimal pro Stunde (UTC). GitHub lässt Termine zur vollen Stunde oft ausfallen, daher krumme Minuten und ein Ersatztermin.
   workflow_dispatch: {}   # Knopf "Run workflow"
 
 permissions:
