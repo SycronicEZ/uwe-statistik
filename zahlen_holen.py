@@ -32,6 +32,8 @@ KANAL_ID = "UCjd45gigqsFilwsulgQqF9A"
 
 # Hashtag in der YouTube-Beschreibung -> Thema (spezielle zuerst)
 TAGS = [
+    ("miran meinte", "Miran"), ("#mülltonne", "Tonne"), ("#schlüssel", "Schluessel"),
+    ("#akku", "Akku"), ("#eiskratzen", "Scheibe"), ("#bellen", "Hund"),
     ("#schneeschippen", "Schnee"), ("#schlitten", "Schlitten"), ("#glatteis", "Glatteis"),
     ("#lichterkette", "Licht"), ("#spinne", "Spinne"), ("#plätzchen", "Kekse"),
     ("#einkaufswagen", "Wagen"), ("#geschenke", "Geschenk"), ("#handy", "Handy"),
