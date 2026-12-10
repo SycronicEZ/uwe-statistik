@@ -1,24 +1,31 @@
 # Holt stündlich die Zahlen für "Uwe löst das" und veröffentlicht die Kanal-Übersicht (mit Passwort).
+# GitHub hat die Zeitplan-Starts (schedule) für dieses Projekt nicht ausgelöst. Deshalb startet sich
+# der Ablauf selbst neu: Der letzte Schritt wartet knapp eine Stunde und stößt dann den nächsten Lauf an
+# (workflow_dispatch darf mit dem GITHUB_TOKEN ausgelöst werden). Läuft schon ein anderer Lauf
+# (z. B. von Hand gestartet), hört diese Kette auf und die neuere läuft weiter, so gibt es nie zwei Ketten.
 name: Zahlen holen
 
 on:
   schedule:
     - cron: "23,53 * * * *"   # zweimal pro Stunde (UTC). GitHub lässt Termine zur vollen Stunde oft ausfallen, daher krumme Minuten und ein Ersatztermin.
-  workflow_dispatch: {}   # Knopf "Run workflow"
+  workflow_dispatch: {}   # Knopf "Run workflow" (startet auch die Kette neu)
+  push:                   # eine Änderung an diesem Ablauf startet ihn sofort (und damit die Kette)
+    branches: [main]
+    paths: [".github/workflows/zahlen.yml"]
 
 permissions:
   contents: write
   pages: write
   id-token: write
-
-concurrency:
-  group: zahlen
-  cancel-in-progress: false
+  actions: write   # zum Anstoßen des nächsten Laufs
 
 jobs:
   holen:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: zahlen-holen
+      cancel-in-progress: false
     env:
       TZ: Europe/Berlin
       ZUGANG_ORDNER: ${{ github.workspace }}/geheim
@@ -76,9 +83,35 @@ jobs:
   veroeffentlichen:
     needs: holen
     runs-on: ubuntu-latest
+    concurrency:
+      group: zahlen-seite
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.seite.outputs.page_url }}
     steps:
       - id: seite
         uses: actions/deploy-pages@v4
+
+  # wartet knapp eine Stunde und startet dann den nächsten Lauf (auch wenn dieser Lauf einen Fehler hatte)
+  naechster-lauf:
+    needs: [holen, veroeffentlichen]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Warten
+        run: sleep 3300
+      - name: Nächsten Lauf starten (nur wenn kein anderer läuft)
+        run: |
+          andere=$(gh run list --workflow zahlen.yml --limit 20 --json databaseId,status \
+            --jq "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status != \"completed\")] | length")
+          if [ "$andere" -gt 0 ]; then
+            echo "Es läuft schon ein anderer Lauf, diese Kette endet hier."
+          else
+            gh workflow run zahlen.yml --ref main
+            echo "Nächster Lauf gestartet."
+          fi
