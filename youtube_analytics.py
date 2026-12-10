@@ -104,7 +104,17 @@ class Antwort(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def _git(*args):
+    import subprocess
+    return subprocess.run(["git", *args], cwd=HIER, capture_output=True, text=True)
+
+
 def anmelden():
+    mit_github = (HIER / ".git").exists() and (HIER / "zustand.enc").exists()
+    if mit_github:  # erst den neuesten Stand von GitHub holen (z. B. den TikTok-Zugang)
+        import cloud
+        _git("pull", "-q", "--rebase")
+        cloud.auf()
     cid, csec = tiktok.env("YOUTUBE_CLIENT_ID"), tiktok.env("YOUTUBE_CLIENT_SECRET")
     if not cid or not csec:
         print("YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET fehlen in my-film/.env")
@@ -132,6 +142,12 @@ def anmelden():
                       "redirect_uri": REDIRECT, "code_verifier": verifier}))
     n = len(watchtime_holen())
     print(f"YouTube-Watchtime verbunden ({n} Videos mit Daten).")
+    if mit_github:  # neuen Zugang verschlüsselt zu GitHub schicken
+        cloud.zu()
+        _git("add", "zustand.enc")
+        _git("commit", "-q", "-m", "YouTube-Anmeldung erneuert")
+        r = _git("push", "-q")
+        print("Zu GitHub geschickt." if r.returncode == 0 else "Hochladen zu GitHub fehlgeschlagen – bitte Claude Bescheid sagen.")
     return 0
 
 
