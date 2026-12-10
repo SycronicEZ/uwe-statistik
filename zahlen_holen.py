@@ -301,7 +301,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
         yt_stand += f" · Letzter Versuch fehlgeschlagen: {html.escape(yt['fehler'])}"
     if yt.get("watch_fehler"):
         yt_stand += (" · <b class=warn>YouTube-Watchtime: Anmeldung abgelaufen – "
-                     "im Terminal <code>python -I uebersicht\\youtube_analytics.py</code> ausführen</b>")
+                     "am PC im Ordner Films <code>python -I uebersicht\\youtube_analytics.py</code> ausführen</b>")
     if tt.get("stand"):
         yt_stand += " · TikTok-Zahlen automatisch geholt: " + datetime.fromisoformat(tt["stand"]).astimezone().strftime("%d.%m.%Y %H:%M Uhr")
     if yt_watch.get("stand"):
