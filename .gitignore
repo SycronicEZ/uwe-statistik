@@ -1,0 +1,10 @@
+# Nur Skripte und der verschlüsselte Zustand (zustand.enc) kommen zu GitHub.
+*.json
+*.log
+*.html
+*.png
+__pycache__/
+geheim/
+seite/
+.staticrypt.json
+make_videos.py

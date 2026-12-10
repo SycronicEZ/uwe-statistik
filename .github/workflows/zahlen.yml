@@ -1,0 +1,79 @@
+# Holt stündlich die Zahlen für "Uwe löst das" und veröffentlicht die Kanal-Übersicht (mit Passwort).
+name: Zahlen holen
+
+on:
+  schedule:
+    - cron: "7 * * * *"   # jede Stunde um xx:07 (UTC; GitHub startet manchmal etwas später)
+  workflow_dispatch: {}   # Knopf "Run workflow"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: zahlen
+  cancel-in-progress: false
+
+jobs:
+  holen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    env:
+      TZ: Europe/Berlin
+      ZUGANG_ORDNER: ${{ github.workspace }}/geheim
+      ZUSTAND_SCHLUESSEL: ${{ secrets.ZUSTAND_SCHLUESSEL }}
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Zustand entschlüsseln
+        run: python -I cloud.py auf
+
+      - name: Zahlen holen und Seite bauen
+        run: python -I zahlen_holen.py
+
+      - name: Zustand verschlüsseln und speichern
+        run: |
+          python -I cloud.py zu
+          git config user.name "zahlen-bot"
+          git config user.email "zahlen-bot@users.noreply.github.com"
+          git add zustand.enc
+          git commit -m "Zahlen $(date '+%d.%m. %H:%M')" || echo "nichts Neues"
+          git pull --rebase -X theirs || true
+          git push
+
+      - name: Seite mit Passwort verschlüsseln
+        env:
+          SEITE_PASSWORT: ${{ secrets.SEITE_PASSWORT }}
+        run: |
+          mkdir -p seite
+          cp Kanal-Uebersicht.html index.html
+          npx --yes staticrypt@3 index.html -p "$SEITE_PASSWORT" --short --remember 90 -d seite \
+            --template-title "Uwe löst das – Kanal-Übersicht" \
+            --template-instructions "Bitte Passwort eingeben." \
+            --template-placeholder "Passwort" \
+            --template-button "Öffnen" \
+            --template-remember "Angemeldet bleiben" \
+            --template-error "Falsches Passwort" \
+            --template-color-primary "#c96442" --template-color-secondary "#faf9f5"
+          rm index.html
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: seite
+      - id: seite
+        uses: actions/deploy-pages@v4
