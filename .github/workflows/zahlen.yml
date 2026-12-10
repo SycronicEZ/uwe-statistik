@@ -36,6 +36,7 @@ jobs:
       TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
       TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
       INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+      KNOPF_TOKEN: ${{ secrets.KNOPF_TOKEN }}   # optional: lässt den Knopf auf der Seite die Abfrage direkt starten
     steps:
       - uses: actions/checkout@v5
 

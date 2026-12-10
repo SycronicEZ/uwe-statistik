@@ -318,7 +318,15 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
         yt_stand += f" · Instagram: {html.escape(ig['fehler'])}"
 
     repo = os.environ.get("GITHUB_REPOSITORY")
-    if repo:  # bei GitHub: Knopf startet den Ablauf über die GitHub-Seite
+    knopf_token = os.environ.get("KNOPF_TOKEN", "").strip()
+    knopf_js = "null"
+    if repo and knopf_token:
+        # Knopf startet den Ablauf direkt. Der Schlüssel darf nur diesen Ablauf starten und steht nur
+        # in der mit dem Seiten-Passwort verschlüsselten Seite (staticrypt), nie offen im Netz.
+        knopf_html = '<button id="erneuern" type="button">Zahlen jetzt erneuern</button>'
+        knopf_info = "Startet die Abfrage bei GitHub, nach ca. 3 Minuten lädt die Seite neu."
+        knopf_js = json.dumps({"repo": repo, "token": knopf_token})
+    elif repo:  # bei GitHub ohne Schlüssel: Knopf öffnet die GitHub-Seite
         knopf_html = (f'<a id="erneuern" href="https://github.com/{repo}/actions/workflows/zahlen.yml" '
                       'target="_blank" rel="noopener">Zahlen jetzt erneuern</a>')
         knopf_info = "Öffnet GitHub: dort „Run workflow“ tippen, nach ca. 2 Minuten neu laden."
@@ -478,7 +486,31 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
   }})();
   const knopf = document.getElementById("erneuern");
   const info = document.getElementById("erneuern-info");
-  if (knopf.tagName === "BUTTON") knopf.addEventListener("click", async () => {{
+  const gh = {knopf_js};
+  if (knopf.tagName === "BUTTON" && gh) knopf.addEventListener("click", async () => {{
+    knopf.disabled = true;
+    knopf.textContent = "Wird gestartet …";
+    try {{
+      const r = await fetch("https://api.github.com/repos/" + gh.repo + "/actions/workflows/zahlen.yml/dispatches", {{
+        method: "POST",
+        headers: {{ "Authorization": "Bearer " + gh.token, "Accept": "application/vnd.github+json" }},
+        body: JSON.stringify({{ ref: "main" }})
+      }});
+      if (r.status !== 204) throw new Error("GitHub antwortet " + r.status + (r.status === 401 ? " (Schlüssel abgelaufen?)" : ""));
+      let rest = 180;
+      const tick = () => {{
+        knopf.textContent = "Läuft … " + Math.floor(rest / 60) + ":" + String(rest % 60).padStart(2, "0");
+        info.textContent = "Die neuen Zahlen werden geholt. Die Seite lädt danach von selbst neu.";
+        if (rest-- <= 0) location.reload(); else setTimeout(tick, 1000);
+      }};
+      tick();
+    }} catch (e) {{
+      knopf.disabled = false;
+      knopf.textContent = "Zahlen jetzt erneuern";
+      info.textContent = "Hat nicht geklappt: " + (e.message || e);
+    }}
+  }});
+  else if (knopf.tagName === "BUTTON") knopf.addEventListener("click", async () => {{
     knopf.disabled = true;
     knopf.textContent = "Wird erneuert …";
     info.textContent = "Das dauert ein paar Sekunden.";
