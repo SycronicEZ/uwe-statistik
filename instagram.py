@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import tiktok  # für env()
 
 IG_ID = "17841442283485654"  # @uweloestdas
+NAME = "uweloestdas"
 BASIS = "https://graph.facebook.com/v23.0/"
 
 
@@ -39,6 +40,20 @@ def _insights(media_id):
     return w.get("views"), w.get("ig_reels_avg_watch_time"), w.get("ig_reels_video_view_total_time")
 
 
+def _eigene(media_id):
+    """Zeitpunkte der Kommentare/Antworten, die @uweloestdas selbst geschrieben hat (bei Fehler leer)."""
+    try:
+        d = _get(media_id + "/comments", fields="username,timestamp,replies{username,timestamp}", limit=50)
+    except urllib.error.HTTPError:
+        return []
+    zeiten = []
+    for c in d.get("data", []):
+        for x in [c] + c.get("replies", {}).get("data", []):
+            if x.get("username") == NAME:
+                zeiten.append(x.get("timestamp"))
+    return zeiten
+
+
 def instagram_holen(zeilen, thema_aus):
     if not schluessel():
         raise RuntimeError("Kein INSTAGRAM_ACCESS_TOKEN in my-film/.env")
@@ -63,6 +78,7 @@ def instagram_holen(zeilen, thema_aus):
             thema = kandidat if abstand < 3 * 3600 else None
         if not thema:
             continue
+        eigene = _eigene(m["id"]) if m.get("comments_count") else []
         aufrufe, schnitt_ms, gesamt_ms = _insights(m["id"])
         insights_ok = insights_ok or aufrufe is not None
         videos[thema] = {
@@ -70,7 +86,8 @@ def instagram_holen(zeilen, thema_aus):
             "schnitt_ms": schnitt_ms,
             "watch_ms": gesamt_ms,
             "likes": int(m.get("like_count") or 0),
-            "kommentare": int(m.get("comments_count") or 0),
+            "kommentare": max(0, int(m.get("comments_count") or 0) - len(eigene)),  # ohne eigene
+            "eigene_zeiten": eigene,
             "veroeffentlicht": m["timestamp"],
         }
     return {

@@ -20,7 +20,7 @@ import tiktok  # noqa: E402
 
 ZUSTAND = HIER / "zustand.enc"
 DATEN = ["videos.json", "verlauf.json", "youtube_zahlen.json", "tiktok_zahlen.json", "instagram_zahlen.json",
-         "tiktok_watchtime.json", "youtube_watchtime.json"]
+         "tiktok_watchtime.json", "youtube_watchtime.json", "tiktok_eigene_kommentare.json"]
 ZUGAENGE = ["tiktok_zugang.json", "youtube_zugang.json"]  # liegen in tiktok.ZUGANG_ORDNER
 
 

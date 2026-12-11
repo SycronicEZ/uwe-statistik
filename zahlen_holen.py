@@ -27,6 +27,7 @@ import youtube_analytics  # noqa: E402
 IG_CACHE = HIER / "instagram_zahlen.json"
 YT_WATCH = HIER / "youtube_watchtime.json"  # von Claude in YouTube Studio abgelesen, bis die Analytics-API Daten hat
 TT_WATCH = HIER / "tiktok_watchtime.json"
+TT_EIGENE = HIER / "tiktok_eigene_kommentare.json"  # eigene TikTok-Kommentare (API listet keine Kommentare)
 VERLAUF = HIER / "verlauf.json"  # ein Messpunkt pro Abruf (für das Diagramm)  # von Claude in TikTok Studio abgelesen (API liefert keine Watchtime)
 KANAL_ID = "UCjd45gigqsFilwsulgQqF9A"
 
@@ -69,6 +70,47 @@ def thema_aus(text):
     return None
 
 
+def youtube_eigene(video_id):
+    """Zeitpunkte der Kommentare/Antworten, die der Kanal selbst unter video_id geschrieben hat."""
+    zeiten, token = [], None
+    while True:
+        p = {"part": "snippet,replies", "videoId": video_id, "maxResults": 100, "textFormat": "plainText"}
+        if token:
+            p["pageToken"] = token
+        seite = api("commentThreads", **p)
+        for t in seite.get("items", []):
+            s = t["snippet"]["topLevelComment"]["snippet"]
+            if s.get("authorChannelId", {}).get("value") == KANAL_ID:
+                zeiten.append(s["publishedAt"])
+            antworten = t.get("replies", {}).get("comments", [])
+            if t["snippet"].get("totalReplyCount", 0) > len(antworten):
+                antworten = api("comments", part="snippet", parentId=t["id"], maxResults=100).get("items", [])
+            zeiten += [a["snippet"]["publishedAt"] for a in antworten
+                       if a["snippet"].get("authorChannelId", {}).get("value") == KANAL_ID]
+        token = seite.get("nextPageToken")
+        if not token:
+            return zeiten
+
+
+def tiktok_eigene():
+    """Eigene TikTok-Kommentare aus tiktok_eigene_kommentare.json (von Claude im TikTok Studio abgelesen)."""
+    if not TT_EIGENE.exists():
+        return []
+    return json.loads(TT_EIGENE.read_text(encoding="utf-8")).get("kommentare", [])
+
+
+def eigene_abziehen(verlauf, eigene):
+    """Zieht eigene Kommentare auch aus älteren Verlaufspunkten ab. eigene = {plattform: [zeit, …]}."""
+    for pkt in verlauf:
+        t = datetime.fromisoformat(pkt["t"])
+        for p, zeiten in eigene.items():
+            if p in pkt and pkt[p].get("kommentare") is not None and not pkt[p].get("ohne_eigene"):
+                n = sum(1 for z in zeiten if datetime.fromisoformat(z.replace("Z", "+00:00")) <= t)
+                pkt[p]["kommentare"] = max(0, pkt[p]["kommentare"] - n)
+                pkt[p]["ohne_eigene"] = True
+    return verlauf
+
+
 def youtube_holen():
     kanal = api("channels", part="statistics,contentDetails", id=KANAL_ID)["items"][0]
     uploads = kanal["contentDetails"]["relatedPlaylists"]["uploads"]
@@ -102,6 +144,14 @@ def youtube_holen():
                 "kommentare": int(s.get("commentCount", 0)),
                 "veroeffentlicht": v["snippet"].get("publishedAt"),
             }
+    for d in videos.values():  # eigene Kommentare (Kanal selbst) nicht mitzählen
+        if d["kommentare"]:
+            try:
+                zeiten = youtube_eigene(d["id"])
+                d["eigene_zeiten"] = zeiten
+                d["kommentare"] = max(0, d["kommentare"] - len(zeiten))
+            except Exception as e:  # Kommentare abgeschaltet o. Ä. -> Gesamtzahl bleiben lassen
+                log(f"YouTube eigene Kommentare {d['id']}: {str(e)[:80]}")
     st = kanal["statistics"]
     return {
         "stand": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -200,7 +250,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
         quelle = "automatisch" if auto else "von Claude abgelesen"
         w_ges, w_schnitt = watch(on)
         fans = {"YouTube": yt.get("abonnenten"), "TikTok": tt.get("follower"), "Instagram": ig.get("follower")}[p]
-        punkt[p] = {"aufrufe": summe("aufrufe"), "follower": fans, "kommentare": summe("kommentare")}
+        punkt[p] = {"aufrufe": summe("aufrufe"), "follower": fans, "kommentare": summe("kommentare"), "ohne_eigene": True}
         karten.append(f"""
       <article class="card">
         <div class="head"><h3>{p}</h3><a href="{link}" target="_blank" rel="noopener">Studio öffnen</a></div>
@@ -569,6 +619,10 @@ def main():
     tt = json.loads(TT_CACHE.read_text(encoding="utf-8")) if TT_CACHE.exists() else {}
     try:
         tt = tiktok.tiktok_holen(zeilen, thema_aus)
+        for e in tiktok_eigene():  # eigene Kommentare nicht mitzählen
+            v = tt["videos"].get(e["thema"])
+            if v:
+                v["kommentare"] = max(0, v["kommentare"] - 1)
         TT_CACHE.write_text(json.dumps(tt, ensure_ascii=False, indent=1), encoding="utf-8")
         log(f"TikTok ok: {tt['anzahl_api']} Videos, {len(tt['videos'])} zugeordnet")
     except Exception as e:
