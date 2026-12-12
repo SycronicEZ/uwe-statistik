@@ -28,12 +28,13 @@ IG_CACHE = HIER / "instagram_zahlen.json"
 YT_WATCH = HIER / "youtube_watchtime.json"  # von Claude in YouTube Studio abgelesen, bis die Analytics-API Daten hat
 TT_WATCH = HIER / "tiktok_watchtime.json"
 TT_EIGENE = HIER / "tiktok_eigene_kommentare.json"  # eigene TikTok-Kommentare (API listet keine Kommentare)
+TT_ZUSCHAUER = HIER / "tiktok_zuschauer_kommentare.json"  # Zuschauer-Kommentare auf TikTok (von Claude abgelesen)
 VERLAUF = HIER / "verlauf.json"  # ein Messpunkt pro Abruf (für das Diagramm)  # von Claude in TikTok Studio abgelesen (API liefert keine Watchtime)
 KANAL_ID = "UCjd45gigqsFilwsulgQqF9A"
 
 # Hashtag in der YouTube-Beschreibung -> Thema (spezielle zuerst)
 TAGS = [
-    ("miran meinte", "Miran"), ("#mülltonne", "Tonne"), ("#schlüssel", "Schluessel"),
+    ("alexej meinte", "Taubenmist"), ("#taubenmist", "Taubenmist"), ("miran meinte", "Miran"), ("#mülltonne", "Tonne"), ("#schlüssel", "Schluessel"),
     ("#akku", "Akku"), ("#eiskratzen", "Scheibe"), ("#bellen", "Hund"),
     ("#schneeschippen", "Schnee"), ("#schlitten", "Schlitten"), ("#glatteis", "Glatteis"),
     ("#lichterkette", "Licht"), ("#spinne", "Spinne"), ("#plätzchen", "Kekse"),
@@ -70,26 +71,35 @@ def thema_aus(text):
     return None
 
 
-def youtube_eigene(video_id):
-    """Zeitpunkte der Kommentare/Antworten, die der Kanal selbst unter video_id geschrieben hat."""
-    zeiten, token = [], None
+def youtube_kommentare(video_id):
+    """Alle Kommentare und Antworten unter video_id: [{name, kanal, text, zeit}, …]."""
+    liste, token = [], None
+
+    def eintrag(s):
+        return {"name": s.get("authorDisplayName", ""), "kanal": s.get("authorChannelId", {}).get("value"),
+                "text": s.get("textDisplay", ""), "zeit": s.get("publishedAt")}
     while True:
         p = {"part": "snippet,replies", "videoId": video_id, "maxResults": 100, "textFormat": "plainText"}
         if token:
             p["pageToken"] = token
         seite = api("commentThreads", **p)
         for t in seite.get("items", []):
-            s = t["snippet"]["topLevelComment"]["snippet"]
-            if s.get("authorChannelId", {}).get("value") == KANAL_ID:
-                zeiten.append(s["publishedAt"])
+            liste.append(eintrag(t["snippet"]["topLevelComment"]["snippet"]))
             antworten = t.get("replies", {}).get("comments", [])
             if t["snippet"].get("totalReplyCount", 0) > len(antworten):
-                antworten = api("comments", part="snippet", parentId=t["id"], maxResults=100).get("items", [])
-            zeiten += [a["snippet"]["publishedAt"] for a in antworten
-                       if a["snippet"].get("authorChannelId", {}).get("value") == KANAL_ID]
+                antworten = api("comments", part="snippet", parentId=t["id"], maxResults=100,
+                                textFormat="plainText").get("items", [])
+            liste += [eintrag(a["snippet"]) for a in antworten]
         token = seite.get("nextPageToken")
         if not token:
-            return zeiten
+            return liste
+
+
+def tiktok_zuschauer():
+    """Zuschauer-Kommentare auf TikTok aus tiktok_zuschauer_kommentare.json (von Claude im TikTok Studio abgelesen)."""
+    if not TT_ZUSCHAUER.exists():
+        return []
+    return json.loads(TT_ZUSCHAUER.read_text(encoding="utf-8")).get("kommentare", [])
 
 
 def tiktok_eigene():
@@ -147,8 +157,11 @@ def youtube_holen():
     for d in videos.values():  # eigene Kommentare (Kanal selbst) nicht mitzählen
         if d["kommentare"]:
             try:
-                zeiten = youtube_eigene(d["id"])
+                alle = youtube_kommentare(d["id"])
+                zeiten = [k["zeit"] for k in alle if k["kanal"] == KANAL_ID]
                 d["eigene_zeiten"] = zeiten
+                d["zuschauer"] = [{"name": k["name"], "text": k["text"], "zeit": k["zeit"]}
+                                  for k in alle if k["kanal"] != KANAL_ID]
                 d["kommentare"] = max(0, d["kommentare"] - len(zeiten))
             except Exception as e:  # Kommentare abgeschaltet o. Ä. -> Gesamtzahl bleiben lassen
                 log(f"YouTube eigene Kommentare {d['id']}: {str(e)[:80]}")
@@ -305,6 +318,27 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     <p class="note" id="vnote" style="margin:6px 0 0"></p>
   </section>"""
 
+    # Neueste Zuschauer-Kommentare (ohne eigene), alle Plattformen zusammen
+    komm = []
+    for plattform, quelle in (("YouTube", yt), ("Instagram", ig)):
+        for thema, v in quelle.get("videos", {}).items():
+            komm += [dict(k, plattform=plattform, thema=thema) for k in v.get("zuschauer", [])]
+    komm += [dict(k, plattform="TikTok") for k in tiktok_zuschauer()]
+
+    def k_zeit(k):
+        try:
+            return datetime.fromisoformat(k["zeit"].replace("Z", "+00:00").replace("+0000", "+00:00"))
+        except (AttributeError, ValueError):
+            return datetime.min.replace(tzinfo=timezone.utc)
+    komm.sort(key=k_zeit, reverse=True)
+    PL_FARBE = {"TikTok": "--c-tt", "YouTube": "--c-yt", "Instagram": "--c-ig"}
+    kommentare_html = "".join(
+        f"<tr><td>{k_zeit(k).astimezone():%d.%m. %H:%M}</td>"
+        f"<td><i class=punkt style=\"background:var({PL_FARBE[k['plattform']]})\"></i>{k['plattform']}</td>"
+        f"<td>{html.escape(k.get('thema') or '')}</td><td>{html.escape(k.get('name') or '')}</td>"
+        f"<td class=ktext>{html.escape(k.get('text') or '') or '<span class=leer>(nur Bild oder Sticker)</span>'}</td></tr>"
+        for k in komm[:10]) or "<tr><td colspan=5>Noch keine Kommentare von Zuschauern.</td></tr>"
+
     naechste = sorted([r for r in zeilen if r["status"] == "hochgeladen" and not r["_on"]], key=lambda r: r["_t"])[:6]
     naechste_html = "".join(
         f"<tr><td>{wann(r['online'])}</td><td>{r['plattform']}</td><td>{html.escape(r['thema'])}</td></tr>"
@@ -417,6 +451,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
   .wrap {{ overflow-x:auto; }}
   table {{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }}
   th {{ text-align:left; color:var(--muted); font-size:12px; font-weight:600; border-bottom:1px solid var(--line); padding:6px 8px; white-space:nowrap; }}
+  .kommentare td.ktext {{ white-space:normal; min-width:220px; }} .kommentare .leer {{ color:var(--muted); }} i.punkt {{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }}
   td {{ border-bottom:1px solid var(--line); padding:6px 8px; white-space:nowrap; }} .num {{ text-align:right; }}
   .pill {{ display:inline-block; padding:0 8px; border-radius:99px; font-size:12px; border:1px solid var(--line); }}
   .pill.on {{ color:var(--ok); border-color:var(--ok); }} .pill.plan {{ color:var(--muted); }} .pill.miss {{ color:var(--warn); border-color:var(--warn); }}
@@ -463,6 +498,10 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     <p class="note" style="margin:0 0 10px">Große Zahl = Aufrufe. Grün = auf dieser Plattform lief das Video am besten.</p>
     <div class="wrap"><table class="vergleich"><thead><tr><th>Video</th><th>TikTok</th><th>YouTube</th><th>Instagram</th></tr></thead>
     <tbody>{''.join(reihen)}</tbody></table></div></section>
+  <section class="panel"><h2>Neueste Kommentare von Zuschauern</h2>
+    <p class="note" style="margin:0 0 10px">Die 10 neuesten, ohne Kommentare von @uweloestdas selbst. TikTok gibt Kommentare nicht über die Schnittstelle heraus, die liest Claude im TikTok Studio ab.</p>
+    <div class="wrap"><table class="kommentare"><thead><tr><th>Wann</th><th>Plattform</th><th>Video</th><th>Von</th><th>Kommentar</th></tr></thead>
+    <tbody>{kommentare_html}</tbody></table></div></section>
 </main>
 <script>
   const VERLAUF = {verlauf_json};

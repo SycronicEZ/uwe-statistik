@@ -40,18 +40,17 @@ def _insights(media_id):
     return w.get("views"), w.get("ig_reels_avg_watch_time"), w.get("ig_reels_video_view_total_time")
 
 
-def _eigene(media_id):
-    """Zeitpunkte der Kommentare/Antworten, die @uweloestdas selbst geschrieben hat (bei Fehler leer)."""
+def _kommentare(media_id):
+    """Alle Kommentare und Antworten eines Beitrags: [{name, text, zeit}, …] (bei Fehler leer)."""
     try:
-        d = _get(media_id + "/comments", fields="username,timestamp,replies{username,timestamp}", limit=50)
+        d = _get(media_id + "/comments", fields="username,text,timestamp,replies{username,text,timestamp}", limit=50)
     except urllib.error.HTTPError:
         return []
-    zeiten = []
+    liste = []
     for c in d.get("data", []):
         for x in [c] + c.get("replies", {}).get("data", []):
-            if x.get("username") == NAME:
-                zeiten.append(x.get("timestamp"))
-    return zeiten
+            liste.append({"name": x.get("username", ""), "text": x.get("text", ""), "zeit": x.get("timestamp")})
+    return liste
 
 
 def instagram_holen(zeilen, thema_aus):
@@ -78,7 +77,8 @@ def instagram_holen(zeilen, thema_aus):
             thema = kandidat if abstand < 3 * 3600 else None
         if not thema:
             continue
-        eigene = _eigene(m["id"]) if m.get("comments_count") else []
+        alle_k = _kommentare(m["id"]) if m.get("comments_count") else []
+        eigene = [k["zeit"] for k in alle_k if k["name"] == NAME]
         aufrufe, schnitt_ms, gesamt_ms = _insights(m["id"])
         insights_ok = insights_ok or aufrufe is not None
         videos[thema] = {
@@ -88,6 +88,7 @@ def instagram_holen(zeilen, thema_aus):
             "likes": int(m.get("like_count") or 0),
             "kommentare": max(0, int(m.get("comments_count") or 0) - len(eigene)),  # ohne eigene
             "eigene_zeiten": eigene,
+            "zuschauer": [k for k in alle_k if k["name"] != NAME],
             "veroeffentlicht": m["timestamp"],
         }
     return {
