@@ -344,6 +344,15 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
         f"<tr><td>{wann(r['online'])}</td><td>{r['plattform']}</td><td>{html.escape(r['thema'])}</td></tr>"
         for r in naechste) or "<tr><td colspan=3>Gerade ist nichts geplant.</td></tr>"
 
+    zuletzt = sorted([r for r in zeilen if r["_on"]], key=lambda r: r["_t"], reverse=True)[:12]
+    zuletzt_html = "".join(
+        f"<tr><td>{wann(r['online'])}</td>"
+        f"<td><i class=punkt style=\"background:var({PL_FARBE[r['plattform']]})\"></i>{r['plattform']}</td>"
+        f"<td>{html.escape(r['thema'])}</td><td class=num>{fmt(r.get('aufrufe'))}</td>"
+        f"<td class=num>{fmt(r.get('likes'))}</td><td class=num>{fmt(r.get('kommentare'))}</td>"
+        f"<td class=num>{sek(watch([r])[1]) if r.get('watch_ms') else '–'}</td></tr>"
+        for r in zuletzt) or "<tr><td colspan=7>Noch nichts veröffentlicht.</td></tr>"
+
     # Vergleich: eine Zeile pro Video, die drei Plattformen nebeneinander
     PLATT = ("TikTok", "YouTube", "Instagram")
     nach = {}
@@ -360,6 +369,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
             return f"<td class=leer>geplant<br><small>{wann(r['online'])}</small></td>"
         cls = " best" if best else ""
         return (f"<td class=\"zahl{cls}\"><b>{fmt(r.get('aufrufe'))}</b>"
+                f"<br><small>online seit {wann(r['online'])}</small>"
                 f"<br><small>{fmt(r.get('likes'))} Likes · {fmt(r.get('kommentare'))} Komm."
                 + (f"<br>Ø {sek(watch([r])[1])} geschaut" if r.get("watch_ms") else "")
                 + (f" · {str(r['ganz_pct']).replace('.', ',')} % ganz" if r.get("ganz_pct") is not None else "")
@@ -494,6 +504,10 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
   <section class="cards">{''.join(karten)}</section>{gesamt_html}{diagramm_html}
   <section class="panel"><h2>Als Nächstes geht online</h2><div class="wrap"><table>
     <thead><tr><th>Wann</th><th>Plattform</th><th>Video</th></tr></thead><tbody>{naechste_html}</tbody></table></div></section>
+  <section class="panel"><h2>Zuletzt veröffentlicht</h2>
+    <p class="note" style="margin:0 0 10px">Die 12 neuesten Veröffentlichungen, neueste oben.</p>
+    <div class="wrap"><table><thead><tr><th>Veröffentlicht</th><th>Plattform</th><th>Video</th><th class=num>Aufrufe</th><th class=num>Likes</th><th class=num>Komm.</th><th class=num>Ø geschaut</th></tr></thead>
+    <tbody>{zuletzt_html}</tbody></table></div></section>
   <section class="panel"><h2>Videos im Vergleich</h2>
     <p class="note" style="margin:0 0 10px">Große Zahl = Aufrufe. Grün = auf dieser Plattform lief das Video am besten.</p>
     <div class="wrap"><table class="vergleich"><thead><tr><th>Video</th><th>TikTok</th><th>YouTube</th><th>Instagram</th></tr></thead>
