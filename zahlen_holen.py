@@ -209,6 +209,26 @@ def verlauf_merken(punkt):
     return daten
 
 
+def nullen_abfangen(neu, alt):
+    """Instagram meldet manchmal (Störung bei Meta) 0 Aufrufe, 0 Reichweite und 0 Watchtime, obwohl ein
+    Video Likes hat. Dann die letzten echten Zahlen behalten statt mit Nullen zu überschreiben.
+    Gibt die Zahl der betroffenen Videos zurück."""
+    n = 0
+    for thema, v in neu.get("videos", {}).items():
+        if (v.get("aufrufe") or 0) > 0 or not (v.get("likes") or 0):
+            continue
+        n += 1
+        a = alt.get("videos", {}).get(thema, {})
+        if (a.get("aufrufe") or 0) > 0:
+            for k in ("aufrufe", "schnitt_ms", "watch_ms"):
+                if not v.get(k):
+                    v[k] = a.get(k)
+        else:
+            v["aufrufe"] = None  # unbekannt statt 0
+        v["aufrufe_gemerkt"] = True
+    return n
+
+
 def wann(iso):
     d = datetime.fromisoformat(iso)
     tage = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
@@ -686,7 +706,11 @@ def main():
         log("TikTok Fehler: " + tt["fehler"])
     ig = json.loads(IG_CACHE.read_text(encoding="utf-8")) if IG_CACHE.exists() else {}
     try:
+        ig_alt = ig
         ig = instagram.instagram_holen(zeilen, thema_aus)
+        n = nullen_abfangen(ig, ig_alt)
+        if n:
+            log(f"Instagram meldet bei {n} Videos 0 Aufrufe trotz Likes – letzte echte Zahlen behalten")
         IG_CACHE.write_text(json.dumps(ig, ensure_ascii=False, indent=1), encoding="utf-8")
         log(f"Instagram ok: {ig['anzahl_api']} Beiträge, {len(ig['videos'])} zugeordnet")
     except Exception as e:
