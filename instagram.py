@@ -53,7 +53,7 @@ def _kommentare(media_id):
     return liste
 
 
-def instagram_holen(zeilen, thema_aus):
+def instagram_holen(zeilen, zuordnen):
     if not schluessel():
         raise RuntimeError("Kein INSTAGRAM_ACCESS_TOKEN in my-film/.env")
     profil = _get(IG_ID, fields="followers_count,media_count")
@@ -71,10 +71,7 @@ def instagram_holen(zeilen, thema_aus):
     videos, insights_ok = {}, False
     for m in alle:
         zeit = datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%S%z").timestamp()
-        thema = thema_aus(m.get("caption") or "")
-        if not thema and plan:
-            abstand, kandidat = min((abs(t - zeit), th) for t, th in plan)
-            thema = kandidat if abstand < 3 * 3600 else None
+        thema = zuordnen(m.get("caption") or "", zeit, plan)
         if not thema:
             continue
         alle_k = _kommentare(m["id"]) if m.get("comments_count") else []

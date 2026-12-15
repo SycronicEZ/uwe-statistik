@@ -98,8 +98,8 @@ def _api(methode, pfad, felder, body=None):
     return antwort.get("data", {})
 
 
-def tiktok_holen(zeilen, thema_aus):
-    """zeilen = videos.json; thema_aus = Hashtag-Erkennung aus zahlen_holen.py."""
+def tiktok_holen(zeilen, zuordnen):
+    """zeilen = videos.json; zuordnen(text, zeit, plan) = Themen-Erkennung aus zahlen_holen.py."""
     nutzer = _api("GET", "user/info/", "follower_count,likes_count,video_count").get("user", {})
     alle, cursor = [], None
     for _ in range(10):
@@ -112,15 +112,12 @@ def tiktok_holen(zeilen, thema_aus):
             break
         cursor = d.get("cursor")
 
-    # Fallback: Thema über die geplante Uhrzeit in videos.json finden (± 3 Stunden)
+    # Thema über die geplante Uhrzeit in videos.json, sonst über die Hashtags
     plan = [(datetime.fromisoformat(r["online"]).timestamp(), r["thema"]) for r in zeilen if r["plattform"] == "TikTok"]
     videos = {}
     for v in alle:
         text = (v.get("video_description") or "") + " " + (v.get("title") or "")
-        thema = thema_aus(text)
-        if not thema and plan:
-            abstand, kandidat = min((abs(t - v.get("create_time", 0)), th) for t, th in plan)
-            thema = kandidat if abstand < 3 * 3600 else None
+        thema = zuordnen(text, v.get("create_time", 0), plan)
         if not thema:
             continue
         videos[thema] = {

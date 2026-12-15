@@ -35,6 +35,7 @@ KANAL_ID = "UCjd45gigqsFilwsulgQqF9A"
 # Hashtag in der YouTube-Beschreibung -> Thema (spezielle zuerst)
 TAGS = [
     ("alexej meinte", "Taubenmist"), ("#taubenmist", "Taubenmist"), ("miran meinte", "Miran"), ("#mülltonne", "Tonne"), ("#schlüssel", "Schluessel"),
+    ("#ratten", "Ratten"), ("#löwenzahn", "Loewenzahn"),
     ("#akku", "Akku"), ("#eiskratzen", "Scheibe"), ("#bellen", "Hund"),
     ("#schneeschippen", "Schnee"), ("#schlitten", "Schlitten"), ("#glatteis", "Glatteis"),
     ("#lichterkette", "Licht"), ("#spinne", "Spinne"), ("#plätzchen", "Kekse"),
@@ -69,6 +70,23 @@ def thema_aus(text):
         if tag in t:
             return thema
     return None
+
+
+def zuordnen(text, zeit, plan):
+    """Thema eines Videos. Zuerst die geplante Uhrzeit aus videos.json (± 90 Minuten), denn Hashtags
+    passen nicht immer (neue Themen ohne Eintrag in TAGS, #winter o. Ä. in mehreren Videos).
+    Dann die Hashtags, zuletzt ein Plan-Eintrag bis ± 3 Stunden. plan = [(Zeitstempel, Thema), …]."""
+    abstand, kandidat = min(((abs(t - zeit), th) for t, th in plan), default=(None, None))
+    if abstand is not None and abstand <= 90 * 60:
+        return kandidat
+    thema = thema_aus(text)
+    if thema:
+        return thema
+    return kandidat if abstand is not None and abstand < 3 * 3600 else None
+
+
+def plan_von(zeilen, plattform):
+    return [(datetime.fromisoformat(r["online"]).timestamp(), r["thema"]) for r in zeilen if r["plattform"] == plattform]
 
 
 def youtube_kommentare(video_id):
@@ -121,7 +139,7 @@ def eigene_abziehen(verlauf, eigene):
     return verlauf
 
 
-def youtube_holen():
+def youtube_holen(zeilen=()):
     kanal = api("channels", part="statistics,contentDetails", id=KANAL_ID)["items"][0]
     uploads = kanal["contentDetails"]["relatedPlaylists"]["uploads"]
     ids, token = [], None
@@ -140,12 +158,17 @@ def youtube_holen():
         if not token:
             break
     videos = {}
+    plan = plan_von(zeilen, "YouTube")
     for i in range(0, len(ids), 50):
         antwort = api("videos", part="snippet,statistics", id=",".join(ids[i:i + 50]))
         for v in antwort.get("items", []):
-            thema = thema_aus(v["snippet"].get("description", "") + " " + v["snippet"].get("title", ""))
+            zeit = datetime.fromisoformat(v["snippet"]["publishedAt"].replace("Z", "+00:00")).timestamp()
+            thema = zuordnen(v["snippet"].get("description", "") + " " + v["snippet"].get("title", ""), zeit, plan)
             if not thema:
+                log(f"YouTube: Video {v['id']} ({v['snippet'].get('title', '')[:40]}) keinem Thema zugeordnet")
                 continue
+            if thema in videos:
+                log(f"YouTube: zwei Videos für {thema} ({videos[thema]['id']}, {v['id']})")
             s = v.get("statistics", {})
             videos[thema] = {
                 "id": v["id"],
@@ -665,7 +688,7 @@ def main():
         log(yt["fehler"])
     else:
         try:
-            yt = youtube_holen()
+            yt = youtube_holen(zeilen)
             YT_CACHE.write_text(json.dumps(yt, ensure_ascii=False, indent=1), encoding="utf-8")
             log(f"YouTube ok: {len(yt['videos'])} öffentliche Videos, {fmt(yt['kanal_aufrufe'])} Kanal-Aufrufe")
             if youtube_analytics.ZUGANG.exists():
@@ -691,7 +714,7 @@ def main():
             log("YouTube Fehler: " + yt["fehler"])
     tt = json.loads(TT_CACHE.read_text(encoding="utf-8")) if TT_CACHE.exists() else {}
     try:
-        tt = tiktok.tiktok_holen(zeilen, thema_aus)
+        tt = tiktok.tiktok_holen(zeilen, zuordnen)
         for e in tiktok_eigene():  # eigene Kommentare nicht mitzählen
             v = tt["videos"].get(e["thema"])
             if v:
@@ -707,7 +730,7 @@ def main():
     ig = json.loads(IG_CACHE.read_text(encoding="utf-8")) if IG_CACHE.exists() else {}
     try:
         ig_alt = ig
-        ig = instagram.instagram_holen(zeilen, thema_aus)
+        ig = instagram.instagram_holen(zeilen, zuordnen)
         n = nullen_abfangen(ig, ig_alt)
         if n:
             log(f"Instagram meldet bei {n} Videos 0 Aufrufe trotz Likes – letzte echte Zahlen behalten")
