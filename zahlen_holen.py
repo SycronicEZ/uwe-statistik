@@ -475,7 +475,6 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
 
     return f"""<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="600">
 <title>Uwe löst das – Kanal-Übersicht</title>
 <style>
   :root {{ --bg:#faf9f5; --panel:#fff; --fg:#1f1e1d; --muted:#6b6a66; --line:#e6e3da; --ok:#2f7d4a; --warn:#b35c00; --accent:#c96442; }}
@@ -632,6 +631,15 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     zeichnen();
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", zeichnen);
   }})();
+  // Selbst neu laden: alle 10 Minuten und sobald man zur Seite zurückkommt (Handy-Tabs pausieren Timer).
+  // Mit ?t=… an der Adresse, damit weder Browser noch GitHub-Cache eine alte Fassung liefern.
+  const geladen = Date.now();
+  const frisch = () => location.replace(location.pathname + "?t=" + Date.now() + location.hash);
+  const vielleichtFrisch = () => {{ if (document.visibilityState === "visible" && Date.now() - geladen > 10 * 60e3) frisch(); }};
+  setInterval(vielleichtFrisch, 60e3);
+  document.addEventListener("visibilitychange", vielleichtFrisch);
+  window.addEventListener("focus", vielleichtFrisch);
+  window.addEventListener("pageshow", e => {{ if (e.persisted) vielleichtFrisch(); }});
   const knopf = document.getElementById("erneuern");
   const info = document.getElementById("erneuern-info");
   const gh = {knopf_js};
@@ -649,7 +657,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
       const tick = () => {{
         knopf.textContent = "Läuft … " + Math.floor(rest / 60) + ":" + String(rest % 60).padStart(2, "0");
         info.textContent = "Die neuen Zahlen werden geholt. Die Seite lädt danach von selbst neu.";
-        if (rest-- <= 0) location.reload(); else setTimeout(tick, 1000);
+        if (rest-- <= 0) frisch(); else setTimeout(tick, 1000);
       }};
       tick();
     }} catch (e) {{
