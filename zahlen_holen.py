@@ -401,7 +401,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     nach = {}
     for r in zeilen:
         nach.setdefault(r["thema"], {})[r["plattform"]] = r
-    themen = sorted(nach, key=lambda t: min(x["_t"] for x in nach[t].values()))
+    themen = sorted(nach, key=lambda t: min(x["_t"] for x in nach[t].values()), reverse=True)
 
     def zelle(r, best):
         if not r:
@@ -412,11 +412,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
             return f"<td class=leer>geplant<br><small>{wann(r['online'])}</small></td>"
         cls = " best" if best else ""
         return (f"<td class=\"zahl{cls}\"><b>{fmt(r.get('aufrufe'))}</b>"
-                f"<br><small>online seit {wann(r['online'])}</small>"
-                f"<br><small>{fmt(r.get('likes'))} Likes · {fmt(r.get('kommentare'))} Komm."
-                + (f"<br>Ø {sek(watch([r])[1])} geschaut" if r.get("watch_ms") else "")
-                + (f" · {str(r['ganz_pct']).replace('.', ',')} % ganz" if r.get("ganz_pct") is not None else "")
-                + (f" · {str(r['bleiben_pct']).replace('.', ',')} % bleiben" if r.get("bleiben_pct") is not None else "") + "</small></td>")
+                f"<br><small>{fmt(r.get('likes'))} Likes · {fmt(r.get('kommentare'))} Komm.</small></td>")
 
     reihen = []
     for t in themen:
@@ -551,7 +547,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     <div class="wrap"><table><thead><tr><th>Veröffentlicht</th><th>Plattform</th><th>Video</th><th class=num>Aufrufe</th><th class=num>Likes</th><th class=num>Komm.</th><th class=num>Ø geschaut</th></tr></thead>
     <tbody>{zuletzt_html}</tbody></table></div></section>
   <section class="panel"><h2>Videos im Vergleich</h2>
-    <p class="note" style="margin:0 0 10px">Große Zahl = Aufrufe. Grün = auf dieser Plattform lief das Video am besten.</p>
+    <p class="note" style="margin:0 0 10px">Große Zahl = Aufrufe, darunter Likes und Kommentare. Grün = hier lief das Video am besten. Neueste Videos oben. Mehr Details (Ø geschaut, Online-Datum) stehen oben bei „Zuletzt veröffentlicht“.</p>
     <div class="wrap"><table class="vergleich"><thead><tr><th>Video</th><th>TikTok</th><th>YouTube</th><th>Instagram</th></tr></thead>
     <tbody>{''.join(reihen)}</tbody></table></div></section>
   <section class="panel"><h2>Neueste Kommentare von Zuschauern</h2>
