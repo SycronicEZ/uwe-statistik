@@ -66,7 +66,7 @@ jobs:
         run: |
           mkdir -p seite
           cp Kanal-Uebersicht.html index.html
-          npx --yes staticrypt@3 index.html -p "$SEITE_PASSWORT" --short --remember 90 -d seite \
+          npx --yes staticrypt@3 index.html -p "$SEITE_PASSWORT" --short --remember 90 --salt e0f7591fbe5ecf30c3e726170717f857 -d seite \
             --template-title "Uwe löst das – Kanal-Übersicht" \
             --template-instructions "Bitte Passwort eingeben." \
             --template-placeholder "Passwort" \
