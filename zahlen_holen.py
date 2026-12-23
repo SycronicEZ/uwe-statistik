@@ -617,7 +617,8 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     quellen = "".join([
         quelle("YouTube", yt.get("stand"), yt.get("fehler")), quelle("TikTok", tt.get("stand"), tt.get("fehler")),
         quelle("Instagram", ig.get("stand"), ig.get("fehler")),
-        quelle("YouTube-Watchtime", yt_watch.get("stand"), handarbeit=True) if yt_watch.get("stand") else "",
+        (quelle("YouTube-Watchtime", yt.get("stand"), yt.get("fehler")) if (any(v.get("watch_ms") for v in yt.get("videos", {}).values()) and not yt.get("watch_fehler"))
+         else quelle("YouTube-Watchtime", yt_watch.get("stand"), handarbeit=True) if yt_watch.get("stand") else ""),
         quelle("TikTok-Watchtime", tt_watch.get("stand"), handarbeit=True) if tt_watch.get("stand") else "",
     ])
     if yt.get("watch_fehler"):
