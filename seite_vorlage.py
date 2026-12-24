@@ -304,6 +304,17 @@ const gh = %%GH%%;
     document.querySelectorAll("#stilfilter button").forEach(o => o.classList.toggle("an", o === b)); filterStil = b.dataset.s; tabelle(); }));
   tabelle();
 
+  // "vor X Min." der Datenstand-Chips live mitlaufen lassen (sonst bleibt der Text vom Bauzeitpunkt stehen)
+  const chips = [...document.querySelectorAll(".chip[data-t]")];
+  const wieLange = () => chips.forEach(c => {
+    const min = (Date.now() - new Date(c.dataset.t)) / 60000;
+    const b = c.querySelector("b"), name = b.textContent;
+    c.lastChild.textContent = " vor " + (min < 90 ? Math.round(min) + " Min." : min < 2880 ? Math.round(min / 60) + " Std." : Math.round(min / 1440) + " Tagen");
+    c.classList.remove("alt", "aus");
+    if (c.dataset.f === "1") c.classList.add("aus"); else if (!(min < 150 || (c.dataset.h === "1" && min < 4320))) c.classList.add("alt");
+  });
+  wieLange(); setInterval(wieLange, 30e3);
+
   // Selbst neu laden: alle 10 Minuten und beim Zurückkommen zur Seite
   const geladen = Date.now();
   const frisch = () => location.replace(location.pathname + "?t=" + Date.now() + location.hash);

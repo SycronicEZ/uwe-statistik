@@ -613,7 +613,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
         klasse = "" if (minuten < 150 or (handarbeit and minuten < 4320)) else " alt"
         if fehler:
             klasse = " aus"
-        return f'<span class="chip{klasse}" title="{d.astimezone(jetzt.tzinfo):%d.%m.%Y %H:%M} Uhr{" · " + esc(fehler) if fehler else ""}"><i></i><b>{name}</b> {wie}</span>'
+        return f'<span class="chip{klasse}" data-t="{d.isoformat()}" data-h="{1 if handarbeit else 0}" data-f="{1 if fehler else 0}" title="{d.astimezone(jetzt.tzinfo):%d.%m.%Y %H:%M} Uhr{" · " + esc(fehler) if fehler else ""}"><i></i><b>{name}</b> {wie}</span>'
     quellen = "".join([
         quelle("YouTube", yt.get("stand"), yt.get("fehler")), quelle("TikTok", tt.get("stand"), tt.get("fehler")),
         quelle("Instagram", ig.get("stand"), ig.get("fehler")),
