@@ -390,7 +390,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   </section>
   <section id="plan"><div class="shead"><h2>Sendeplan</h2><p>Was in den nächsten Tagen online geht · Dialog-Folgen sind mit Balken markiert</p></div>
     <div class="plan">%%PLAN%%</div></section>
-  <section id="stil"><div class="shead"><h2>Stil-Test: Dialog gegen alte Folgen</h2><p>Nur Videos ab dem 14.12., die schon online sind</p></div>
+  <section id="stil"><div class="shead"><h2>Stil-Test: Dialog gegen Erzähler-Folgen</h2><p>Dialog = mehrere Sprecher, Erzähler = eine Stimme erzählt · nur Videos ab dem 14.12., die schon online sind</p></div>
     <div class="panel"><div class="stil">%%STIL%%</div>
     <p class="hinweis">%%STILHINWEIS%%</p></div></section>
   <section id="top"><div class="shead"><h2>Bestenliste</h2><p>Aufrufe auf allen drei Plattformen zusammen</p></div>
@@ -398,7 +398,7 @@ TEMPLATE = r"""<!DOCTYPE html>
     <div class="panel"><h3 style="margin:0 0 12px;font-size:15px">Morgens oder abends?</h3>%%SLOTS%%</div></div></section>
   <section id="videos"><div class="shead"><h2>Alle Videos im Vergleich</h2><p id="vanzahl"></p></div>
     <div class="panel"><div class="tools2"><input id="vfilter" type="search" placeholder="Video suchen …" aria-label="Video suchen">
-      <div class="seg" id="stilfilter"><button class="an" data-s="alle">Alle</button><button data-s="dialog">Dialog</button><button data-s="alt">Alt</button></div>
+      <div class="seg" id="stilfilter"><button class="an" data-s="alle">Alle</button><button data-s="dialog">Dialog</button><button data-s="alt">Erzähler</button></div>
       <span class="note">Spaltenköpfe anklicken zum Sortieren. Grün = hier lief das Video am besten. Der Balken zeigt den Anteil am stärksten Video der Plattform.</span></div>
     <div class="wrap"><table class="vergleich" id="vtabelle"><thead><tr>
       <th data-s="t0">Video</th><th data-s="datum">Online</th><th data-s="gesamt" class="num">Gesamt</th><th data-s="tt">TikTok</th><th data-s="yt">YouTube</th><th data-s="ig">Instagram</th></tr></thead>

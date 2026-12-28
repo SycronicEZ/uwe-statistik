@@ -35,7 +35,9 @@ VERLAUF = HIER / "verlauf.json"  # ein Messpunkt pro Abruf (für das Diagramm)  
 KANAL_ID = "UCjd45gigqsFilwsulgQqF9A"
 # Folgen im neuen Dialog-Stil (Stil-Test auf der Seite). Neue Dialog-Folgen hier eintragen
 # oder in videos.json bei der Zeile "stil": "dialog" setzen.
-DIALOG = {"Wette", "Drucker", "Werkzeug", "Baumschief"}
+# Dialog = Folgen mit mehreren Sprechern (Uwe, Günther, Erna). ElevenLabs-Dialoge seit 22.12.; Chatterbox-Ruhrpott-Dialoge ab 29.12.
+DIALOG = {"Wette", "Drucker", "Werkzeug", "Baumschief", "Brötchen", "Kasse", "Sprachnachricht", "Tür", "Werbung",
+          "Annahme Teil 1", "Annahme Teil 2", "Discounter", "Feuerwerk", "Jahr"}
 
 # Hashtag in der YouTube-Beschreibung -> Thema (spezielle zuerst)
 TAGS = [
@@ -448,7 +450,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
             ("Ø Alter", f"{g['alter']:.0f} Std.", f"{a_['alter']:.0f} Std.", ""),
         ]
         stil_html += (f'<div class="sbox"><h4><i class="punkt" style="background:var(--c-{KURZ[p]})"></i>{p}</h4><div class="sgrid">'
-                      '<div></div><div class="r">Dialog</div><div class="r">Alt</div><div></div>'
+                      '<div></div><div class="r">Dialog</div><div class="r">Erzähler</div><div></div>'
                       + "".join(f'<div>{n}</div><div class="r"><b>{x}</b></div><div class="r">{y}</div><div>{d}</div>' for n, x, y, d in zeilen_s)
                       + "</div></div>")
     if not stil_ok:
@@ -500,7 +502,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     try:
         gt = gruppe([r for r in alle_on if ist_dialog(r)])
         ga = gruppe([r for r in alle_on if not ist_dialog(r) and r["_t"] >= ab14])
-        insights.append(("Dialog-Stil", f"{gt['n']} Dialog-Folgen online (Ø {fmt(round(gt['mittel']))} Aufrufe) gegen {ga['n']} alte seit 14.12. (Ø {fmt(round(ga['mittel']))}). Siehe Stil-Test."))
+        insights.append(("Dialog-Stil", f"{gt['n']} Dialog-Folgen online (Ø {fmt(round(gt['mittel']))} Aufrufe) gegen {ga['n']} Erzähler-Folgen seit 14.12. (Ø {fmt(round(ga['mittel']))}). Siehe Stil-Test."))
     except (ValueError, ZeroDivisionError, statistics.StatisticsError):
         pass
     insights_html = "".join(f'<div class="insight"><small>{t}</small>{x}</div>' for t, x in insights)
@@ -561,7 +563,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
         reihen.append(
             f'<tr data-t="{esc(t.lower())}" data-stil="{stil_t}" data-datum="{int(erst.timestamp())}" data-gesamt="{gesamt}" '
             f'data-tt="{online.get("TikTok", 0)}" data-yt="{online.get("YouTube", 0)}" data-ig="{online.get("Instagram", 0)}" data-t0="0">'
-            f'<th scope="row">{esc(t)}<small><span class="badge {"dia" if stil_t == "dialog" else "alt"}">{"Dialog" if stil_t == "dialog" else "Alt"}</span></small></th>'
+            f'<th scope="row">{esc(t)}<small><span class="badge {"dia" if stil_t == "dialog" else "alt"}">{"Dialog" if stil_t == "dialog" else "Erzähler"}</span></small></th>'
             f'<td>{erst.astimezone(jetzt.tzinfo):%d.%m. %H:%M}</td><td class="num"><b>{fmt(gesamt) if online else "–"}</b></td>{zellen}</tr>')
     summen = ""
     for p in PLATT:
