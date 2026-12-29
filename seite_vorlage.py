@@ -140,6 +140,8 @@ td { border-bottom:1px solid var(--line); padding:9px 10px; white-space:nowrap; 
 tbody tr:hover td, tbody tr:hover th { background:var(--panel2); }
 td.num, th.num { text-align:right; }
 .kommentare td.ktext { white-space:normal; min-width:240px; } .leer { color:var(--muted); } .warn { color:var(--warn); }
+.mehr { font:600 13px system-ui, sans-serif; border:1px solid var(--line); background:var(--panel2); color:var(--fg); padding:9px 18px; border-radius:10px; cursor:pointer; }
+.mehr:hover { border-color:var(--accent); color:var(--accent); }
 .tools2 { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:0 0 12px; }
 .tools2 input { font:14px system-ui, sans-serif; padding:8px 12px; border-radius:10px; border:1px solid var(--line); background:var(--panel2); color:var(--fg); min-width:200px; }
 .tools2 input:focus { outline:2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-color:var(--accent); }
@@ -289,16 +291,20 @@ const gh = %%GH%%;
   // Videotabelle: sortieren und filtern
   const tb = document.querySelector("#vtabelle tbody"), zeilen = tb ? [...tb.querySelectorAll("tr[data-t]")] : [];
   const sumRow = tb ? tb.querySelector("tr.summe") : null;
-  let sortKey = "datum", sortDir = -1, filterText = "", filterStil = "alle";
+  let sortKey = "datum", sortDir = -1, filterText = "", filterStil = "alle", alleZeigen = false;
+  const KURZ_ANZ = 20;
   function tabelle() {
     const f = zeilen.filter(r => (filterStil === "alle" || r.dataset.stil === filterStil) && r.dataset.t.includes(filterText.toLowerCase()));
     f.sort((a, b) => ((+a.dataset[sortKey] || 0) - (+b.dataset[sortKey] || 0)) * sortDir || a.dataset.t.localeCompare(b.dataset.t));
-    zeilen.forEach(r => r.hidden = true); f.forEach(r => { r.hidden = false; tb.insertBefore(r, sumRow); });
-    const z = document.getElementById("vanzahl"); if (z) z.textContent = f.length + " von " + zeilen.length + " Videos";
+    const kurz = !alleZeigen && !filterText && filterStil === "alle" && f.length > KURZ_ANZ + 4;
+    zeilen.forEach(r => r.hidden = true); f.forEach((r, i) => { r.hidden = kurz && i >= KURZ_ANZ; tb.insertBefore(r, sumRow); });
+    const z = document.getElementById("vanzahl"); if (z) z.textContent = (kurz ? KURZ_ANZ : f.length) + " von " + zeilen.length + " Videos";
+    const mb = document.getElementById("vmehr"); if (mb) { mb.hidden = !kurz && !alleZeigen; mb.textContent = alleZeigen ? "Weniger anzeigen" : "Alle " + zeilen.length + " Videos anzeigen"; if (!kurz && !alleZeigen) mb.hidden = true; }
   }
   document.querySelectorAll("#vtabelle thead th[data-s]").forEach(th => th.addEventListener("click", () => {
     const k = th.dataset.s; sortDir = sortKey === k ? -sortDir : -1; sortKey = k;
     document.querySelectorAll("#vtabelle thead th").forEach(o => o.classList.remove("asc", "desc")); th.classList.add(sortDir > 0 ? "asc" : "desc"); tabelle(); }));
+  const mehr = document.getElementById("vmehr"); if (mehr) mehr.addEventListener("click", () => { alleZeigen = !alleZeigen; tabelle(); });
   const fi = document.getElementById("vfilter"); if (fi) fi.addEventListener("input", () => { filterText = fi.value; tabelle(); });
   document.querySelectorAll("#stilfilter button").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("#stilfilter button").forEach(o => o.classList.toggle("an", o === b)); filterStil = b.dataset.s; tabelle(); }));
@@ -402,7 +408,8 @@ TEMPLATE = r"""<!DOCTYPE html>
       <span class="note">Spaltenköpfe anklicken zum Sortieren. Grün = hier lief das Video am besten. Der Balken zeigt den Anteil am stärksten Video der Plattform.</span></div>
     <div class="wrap"><table class="vergleich" id="vtabelle"><thead><tr>
       <th data-s="t0">Video</th><th data-s="datum">Online</th><th data-s="gesamt" class="num">Gesamt</th><th data-s="tt">TikTok</th><th data-s="yt">YouTube</th><th data-s="ig">Instagram</th></tr></thead>
-    <tbody>%%VIDEOS%%</tbody></table></div></div></section>
+    <tbody>%%VIDEOS%%</tbody></table></div>
+    <p style="text-align:center;margin:12px 0 0"><button id="vmehr" class="mehr" type="button" hidden>Alle Videos anzeigen</button></p></div></section>
   <section><div class="shead"><h2>Zuletzt veröffentlicht</h2><p>Die 12 neuesten Veröffentlichungen</p></div>
     <div class="panel"><div class="wrap"><table><thead><tr><th>Veröffentlicht</th><th>Plattform</th><th>Video</th><th class="num">Aufrufe</th><th class="num">Likes</th><th class="num">Komm.</th><th class="num">Ø geschaut</th></tr></thead>
     <tbody>%%ZULETZT%%</tbody></table></div></div></section>

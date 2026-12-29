@@ -384,7 +384,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
         kpi("Kommentare", fmt(ges("kommentare")), delta_html(d_komm_sum)),
         kpi("Watchtime", std(w_alle), f"{w_hinweis}"),
         kpi("Ø geschaut pro Aufruf", sek(w_alle_schnitt), f"{w_hinweis}"),
-        kpi("Videos online", str(len(alle_on)), f"{plan_alle} weitere geplant"),
+        kpi("Videos online", str(len(alle_on)), f"auf allen 3 Plattformen zusammen · {plan_alle} weitere geplant"),
     ])
 
     # ---- Plattformkarten ----
