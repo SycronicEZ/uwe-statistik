@@ -36,6 +36,8 @@ KANAL_ID = "UCjd45gigqsFilwsulgQqF9A"
 # Folgen im neuen Dialog-Stil (Stil-Test auf der Seite). Neue Dialog-Folgen hier eintragen
 # oder in videos.json bei der Zeile "stil": "dialog" setzen.
 # Dialog = Folgen mit mehreren Sprechern (Uwe, Günther, Erna). ElevenLabs-Dialoge seit 22.12.; Chatterbox-Ruhrpott-Dialoge ab 29.12.
+# Folgen, in denen Uwe selbst allein redet (neues Format ab Januar). Oder in videos.json "stil": "solo".
+SOLO = set()
 DIALOG = {"Wette", "Drucker", "Werkzeug", "Baumschief", "Brötchen", "Kasse", "Sprachnachricht", "Tür", "Werbung",
           "Annahme Teil 1", "Annahme Teil 2", "Discounter", "Feuerwerk", "Jahr"}
 
@@ -270,6 +272,8 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     yt_watch = json.loads(YT_WATCH.read_text(encoding="utf-8")) if YT_WATCH.exists() else {}
     tt_watch = json.loads(TT_WATCH.read_text(encoding="utf-8")) if TT_WATCH.exists() else {}
     jetzt = datetime.now().astimezone()
+    SOLO.update(r["thema"] for r in zeilen if r.get("stil") == "solo")
+    DIALOG.update(r["thema"] for r in zeilen if r.get("stil") == "gruppe")
     for r in zeilen:
         r["_t"] = datetime.fromisoformat(r["online"])
         if r["plattform"] == "YouTube" and r["thema"] in yt.get("videos", {}):
@@ -300,8 +304,17 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     esc = html.escape
     ab14 = datetime.fromisoformat("2026-12-14T00:00:00+01:00")
 
+    def stil_von(r):
+        """solo (Uwe redet selbst allein), gruppe (mehrere Figuren), erzaehler (Erzähler über Uwe)."""
+        st = r.get("stil")
+        if st in ("solo", "gruppe", "erzaehler"):
+            return st
+        if st == "dialog" or r["thema"] in DIALOG:
+            return "gruppe"
+        return "solo" if r["thema"] in SOLO else "erzaehler"
+
     def ist_dialog(r):
-        return r.get("stil") == "dialog" or r["thema"] in DIALOG
+        return stil_von(r) == "gruppe"
 
     def pct(a, b):
         return f"{a / b * 100:.1f}".replace(".", ",") + " %" if b else "–"
@@ -455,8 +468,15 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     stil_html, stil_ok = "", False
     for p in PLATT:
         rs = [r for r in S[p]["on"] if r["_t"] >= ab14]
-        neu_r = [r for r in rs if ist_dialog(r)]
-        alt_r = [r for r in rs if not ist_dialog(r)]
+        # Solo gegen Gruppe, sobald Solo-Folgen online sind; sonst Gruppe gegen Erzähler
+        if any(stil_von(r) == "solo" for r in rs):
+            neu_r = [r for r in rs if stil_von(r) == "gruppe"]
+            alt_r = [r for r in rs if stil_von(r) == "solo"]
+            kopf = ("Gruppe", "Solo")
+        else:
+            neu_r = [r for r in rs if stil_von(r) == "gruppe"]
+            alt_r = [r for r in rs if stil_von(r) == "erzaehler"]
+            kopf = ("Gruppe", "Erzähler")
         if not neu_r or not alt_r:
             continue
         stil_ok = True
@@ -470,11 +490,11 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
             ("Ø Alter", f"{g['alter']:.0f} Std.", f"{a_['alter']:.0f} Std.", ""),
         ]
         stil_html += (f'<div class="sbox"><h4><i class="punkt" style="background:var(--c-{KURZ[p]})"></i>{p}</h4><div class="sgrid">'
-                      '<div></div><div class="r">Dialog</div><div class="r">Erzähler</div><div></div>'
+                      f'<div></div><div class="r">{kopf[0]}</div><div class="r">{kopf[1]}</div><div></div>'
                       + "".join(f'<div>{n}</div><div class="r"><b>{x}</b></div><div class="r">{y}</div><div>{d}</div>' for n, x, y, d in zeilen_s)
                       + "</div></div>")
     if not stil_ok:
-        stil_html = '<div class="sbox">Noch keine Dialog-Folge online.</div>'
+        stil_html = '<div class="sbox">Noch keine Gruppen-Folge online.</div>'
     stil_hinweis = ("Fairer Vergleich erst nach 3–5 Tagen: Die Dialog-Folgen sind jünger (siehe Ø Alter) und hatten weniger Zeit, Aufrufe zu sammeln. "
                     "Likes pro Aufruf und die Sehdauer hängen weniger vom Alter ab und sagen früher etwas aus.")
 
@@ -486,7 +506,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     top = sorted((t for t in nach if summe_thema[t] > 0), key=lambda t: summe_thema[t], reverse=True)[:8]
     top_max = max([summe_thema[t] for t in top] or [1])
     top_html = "".join(
-        f'<div class="n">{i}</div><div class="t"><b>{esc(t)}</b> {"<span class=\"badge dia\">Dialog</span>" if t in DIALOG else ""}'
+        f'<div class="n">{i}</div><div class="t"><b>{esc(t)}</b> {"<span class=\"badge dia\">Gruppe</span>" if t in DIALOG else ("<span class=\"badge solo\">Solo</span>" if t in SOLO else "")}'
         f'<br><small>' + " · ".join(f"{p} {fmt(nach[t][p].get('aufrufe'))}" for p in PLATT if p in nach[t] and nach[t][p]["_on"])
         + f'</small></div><div class="v">{fmt(summe_thema[t])}</div><span class="bar ac" style="--w:{summe_thema[t] / top_max * 100:.0f}%"></span>'
         for i, t in enumerate(top, 1)) or "<div></div><div>Noch keine Zahlen.</div>"
@@ -521,8 +541,8 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
         insights.append(("Letzte 24 Stunden", f"<b>+{fmt(d_auf_sum)}</b> Aufrufe, davon {fmt(d_auf[PLATT.index(beste_p)])} auf {beste_p}."))
     try:
         gt = gruppe([r for r in alle_on if ist_dialog(r)])
-        ga = gruppe([r for r in alle_on if not ist_dialog(r) and r["_t"] >= ab14])
-        insights.append(("Dialog-Stil", f"{gt['n']} Dialog-Folgen online (Ø {fmt(round(gt['mittel']))} Aufrufe) gegen {ga['n']} Erzähler-Folgen seit 14.12. (Ø {fmt(round(ga['mittel']))}). Siehe Stil-Test."))
+        ga = gruppe([r for r in alle_on if stil_von(r) == "erzaehler" and r["_t"] >= ab14])
+        insights.append(("Gruppen-Folgen", f"{gt['n']} Gruppen-Folgen online (Ø {fmt(round(gt['mittel']))} Aufrufe) gegen {ga['n']} Erzähler-Folgen seit 14.12. (Ø {fmt(round(ga['mittel']))}). Siehe Stil-Test."))
     except (ValueError, ZeroDivisionError, statistics.StatisticsError):
         pass
     insights_html = "".join(f'<div class="insight"><small>{t}</small>{x}</div>' for t, x in insights)
@@ -536,7 +556,7 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
             tage_plan.append(d)
     WT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
     plan_html = ""
-    for d in tage_plan[:8]:
+    for d in tage_plan[:14]:
         am_tag = [r for r in plan_rows if r["_t"].astimezone(jetzt.tzinfo).date() == d]
         badge = ""
         if d == jetzt.date():
@@ -576,14 +596,16 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
         zs = nach[t]
         online = {p: int(zs[p].get("aufrufe") or 0) for p in PLATT if p in zs and zs[p]["_on"]}
         top_p = max(online.values()) if len(online) > 1 else 0
-        stil_t = "dialog" if t in DIALOG or any(r.get("stil") == "dialog" for r in zs.values()) else "alt"
+        stil_t = stil_von(next(iter(zs.values())))
+        STIL_NAME = {"solo": "Solo", "gruppe": "Gruppe", "erzaehler": "Erzähler"}
+        STIL_KLASSE = {"gruppe": "dia", "solo": "solo", "erzaehler": "alt"}
         erst = min(x["_t"] for x in zs.values())
         zellen = "".join(zelle(zs.get(p), p, top_p > 0 and online.get(p) == top_p) for p in PLATT)
         gesamt = sum(online.values())
         reihen.append(
             f'<tr data-t="{esc(t.lower())}" data-stil="{stil_t}" data-datum="{int(erst.timestamp())}" data-gesamt="{gesamt}" '
             f'data-tt="{online.get("TikTok", 0)}" data-yt="{online.get("YouTube", 0)}" data-ig="{online.get("Instagram", 0)}" data-t0="0">'
-            f'<th scope="row">{esc(t)}<small><span class="badge {"dia" if stil_t == "dialog" else "alt"}">{"Dialog" if stil_t == "dialog" else "Erzähler"}</span></small></th>'
+            f'<th scope="row">{esc(t)}<small><span class="badge {STIL_KLASSE[stil_t]}">{STIL_NAME[stil_t]}</span></small></th>'
             f'<td>{erst.astimezone(jetzt.tzinfo):%d.%m. %H:%M}</td><td class="num"><b>{fmt(gesamt) if online else "–"}</b></td>{zellen}</tr>')
     summen = ""
     for p in PLATT:

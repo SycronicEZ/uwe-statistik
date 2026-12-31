@@ -127,6 +127,7 @@ section { scroll-margin-top:76px; }
 .badge { font-size:10.5px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:2px 7px; border-radius:99px; background:var(--accent); color:#fff; }
 .badge.grau { background:var(--bg2); color:var(--muted); }
 .badge.dia { background:color-mix(in srgb, var(--ok) 18%, transparent); color:var(--ok); }
+.badge.solo { background:color-mix(in srgb, var(--accent) 18%, transparent); color:var(--accent); }
 .badge.alt { background:var(--bg2); color:var(--muted); }
 .slot { padding:7px 0; border-top:1px dashed var(--line); }
 .slot > span { display:block; font-size:11px; color:var(--muted); font-weight:700; letter-spacing:.05em; text-transform:uppercase; margin-bottom:4px; }
@@ -397,9 +398,9 @@ TEMPLATE = r"""<!DOCTYPE html>
     <div class="vbox"><svg id="vsvg" viewBox="0 0 1000 340" role="img" aria-label="Verlauf"></svg><div id="vtip" hidden></div></div>
     <p class="note" id="vnote" style="margin:6px 0 0"></p>
   </section>
-  <section id="plan"><div class="shead"><h2>Sendeplan</h2><p>Was in den nächsten Tagen online geht · Dialog-Folgen sind mit Balken markiert</p></div>
+  <section id="plan"><div class="shead"><h2>Sendeplan</h2><p>Was in den nächsten Tagen online geht · Gruppen-Folgen sind mit Balken markiert</p></div>
     <div class="plan">%%PLAN%%</div></section>
-  <section id="stil"><div class="shead"><h2>Stil-Test: Dialog gegen Erzähler-Folgen</h2><p>Dialog = mehrere Sprecher, Erzähler = eine Stimme erzählt · nur Videos ab dem 14.12., die schon online sind</p></div>
+  <section id="stil"><div class="shead"><h2>Stil-Test: Gruppe, Solo und Erzähler</h2><p>Gruppe = mehrere Figuren, Solo = Uwe redet selbst allein, Erzähler = eine Stimme erzählt · nur Videos ab dem 14.12., die schon online sind</p></div>
     <div class="panel"><div class="stil">%%STIL%%</div>
     <p class="hinweis">%%STILHINWEIS%%</p></div></section>
   <section id="top"><div class="shead"><h2>Bestenliste</h2><p>Aufrufe auf allen drei Plattformen zusammen</p></div>
@@ -407,7 +408,7 @@ TEMPLATE = r"""<!DOCTYPE html>
     <div class="panel"><h3 style="margin:0 0 12px;font-size:15px">Morgens oder abends?</h3>%%SLOTS%%</div></div></section>
   <section id="videos"><div class="shead"><h2>Alle Videos im Vergleich</h2><p id="vanzahl"></p></div>
     <div class="panel"><div class="tools2"><input id="vfilter" type="search" placeholder="Video suchen …" aria-label="Video suchen">
-      <div class="seg" id="stilfilter"><button class="an" data-s="alle">Alle</button><button data-s="dialog">Dialog</button><button data-s="alt">Erzähler</button></div>
+      <div class="seg" id="stilfilter"><button class="an" data-s="alle">Alle</button><button data-s="gruppe">Gruppe</button><button data-s="solo">Solo</button><button data-s="erzaehler">Erzähler</button></div>
       <span class="note">Spaltenköpfe anklicken zum Sortieren. Grün = hier lief das Video am besten. Der Balken zeigt den Anteil am stärksten Video der Plattform.</span></div>
     <div class="wrap"><table class="vergleich" id="vtabelle"><thead><tr>
       <th data-s="t0">Video</th><th data-s="datum">Online</th><th data-s="gesamt" class="num">Gesamt</th><th data-s="tt">TikTok</th><th data-s="yt">YouTube</th><th data-s="ig">Instagram</th></tr></thead>
