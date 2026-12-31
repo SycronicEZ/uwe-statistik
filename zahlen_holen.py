@@ -320,7 +320,9 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
         w_ges, w_schnitt = watch(on)
         S[p] = dict(v=v, on=on, plan=plan, fehlt=len(v) - len(on) - len(plan), auf=summe("aufrufe"), likes=summe("likes"),
                     komm=summe("kommentare"), fans=fans, w_ges=w_ges, w_schnitt=w_schnitt)
-        punkt[p] = {"aufrufe": S[p]["auf"], "follower": fans, "kommentare": S[p]["komm"], "ohne_eigene": True}
+        punkt[p] = {"aufrufe": S[p]["auf"], "follower": fans, "kommentare": S[p]["komm"], "ohne_eigene": True,
+                    # Watchtime in Minuten und die Aufrufe der Videos, für die es Watchtime gibt (für den Schnitt)
+                    "likes": S[p]["likes"], "watch_min": round(w_ges / 60000), "watch_auf": round(w_ges / w_schnitt) if w_schnitt else 0}
     verlauf = verlauf_merken(punkt)
     verlauf_json = json.dumps(verlauf, ensure_ascii=False).replace("</", "<\\/")
 
@@ -373,6 +375,24 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     d_fans_sum = sum(d_fans) if d_fans and all(d is not None for d in d_fans) else None
     d_komm = [zuwachs(p, "kommentare", S[p]["komm"]) for p in PLATT]
     d_komm_sum = sum(d_komm) if all(d is not None for d in d_komm) else None
+    d_likes = [zuwachs(p, "likes", S[p]["likes"]) for p in PLATT]
+    d_likes_sum = sum(d_likes) if all(d is not None for d in d_likes) else None
+    d_watch = [zuwachs(p, "watch_min", punkt[p]["watch_min"]) for p in PLATT]
+    d_watch_std = sum(d_watch) / 60 if all(d is not None for d in d_watch) else None
+    d_schnitt = None
+    if d_watch_std is not None and w_alle_schnitt:
+        auf_vor = sum(vor[p].get("watch_auf") or 0 for p in PLATT)
+        if auf_vor:
+            d_schnitt = w_alle_schnitt / 1000 - sum(vor[p]["watch_min"] for p in PLATT) * 60 / auf_vor
+
+    def delta_komma(d, einheit):
+        """Wie delta_html, aber mit einer Nachkommastelle, z. B. „▲ +12,3 Std. in 24 Std.“"""
+        if d is None:
+            return delta_html(None)
+        wert = f"{abs(d):.1f}".replace(".", ",") + " " + einheit + " in 24 Std."
+        if round(abs(d), 1) == 0:
+            return f'<span class="delta null">±{wert}</span>'
+        return f'<span class="delta{" neg" if d < 0 else ""}">{"▲ +" if d > 0 else "▼ −"}{wert}</span>'
     plan_alle = sum(len(S[p]["plan"]) for p in PLATT)
 
     def kpi(titel, wert, zeile):
@@ -380,10 +400,10 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
     kpis = "".join([
         kpi("Aufrufe gesamt", fmt(ges_auf), delta_html(d_auf_sum)),
         kpi("Follower &amp; Abonnenten", fmt(sum(fans_liste)) if fans_liste else "–", delta_html(d_fans_sum)),
-        kpi("Likes", fmt(ges("likes")), f"{pct(ges('likes'), ges_auf)} der Aufrufe"),
+        kpi("Likes", fmt(ges("likes")), f"{delta_html(d_likes_sum)}<br>{pct(ges('likes'), ges_auf)} der Aufrufe"),
         kpi("Kommentare", fmt(ges("kommentare")), delta_html(d_komm_sum)),
-        kpi("Watchtime", std(w_alle), f"{w_hinweis}"),
-        kpi("Ø geschaut pro Aufruf", sek(w_alle_schnitt), f"{w_hinweis}"),
+        kpi("Watchtime", std(w_alle), f"{delta_komma(d_watch_std, 'Std.')}<br>{w_hinweis}"),
+        kpi("Ø geschaut pro Aufruf", sek(w_alle_schnitt), f"{delta_komma(d_schnitt, 's')}<br>{w_hinweis}"),
         kpi("Videos online", str(len(alle_on)), f"auf allen 3 Plattformen zusammen · {plan_alle} weitere geplant"),
     ])
 
@@ -675,6 +695,7 @@ def main():
         log(yt["fehler"])
     else:
         try:
+            yt_alt = yt
             yt = youtube_holen(zeilen)
             YT_CACHE.write_text(json.dumps(yt, ensure_ascii=False, indent=1), encoding="utf-8")
             log(f"YouTube ok: {len(yt['videos'])} öffentliche Videos, {fmt(yt['kanal_aufrufe'])} Kanal-Aufrufe")
@@ -693,6 +714,12 @@ def main():
                         meldung = meldung.replace(g, "***")
                     log("YouTube-Watchtime Fehler: " + meldung[:200])
                     yt["watch_fehler"] = True
+                    # Anmeldung abgelaufen: letzte echte Watchtime behalten, sonst springt die Gesamtzahl
+                    for thema, d in yt["videos"].items():
+                        a = yt_alt.get("videos", {}).get(thema, {})
+                        if a.get("watch_ms") and not d.get("watch_ms"):
+                            d["watch_ms"], d["schnitt_ms"] = a["watch_ms"], a.get("schnitt_ms")
+                    YT_CACHE.write_text(json.dumps(yt, ensure_ascii=False, indent=1), encoding="utf-8")
         except Exception as e:  # Netz weg, Kontingent voll, falscher Schlüssel …
             meldung = str(e)
             if schluessel():
