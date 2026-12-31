@@ -594,7 +594,16 @@ def seite_bauen(zeilen, yt, tt=None, ig=None):
         except (AttributeError, ValueError):
             return datetime.min.replace(tzinfo=timezone.utc)
     komm.sort(key=k_zeit, reverse=True)
-    kommentare_html = "".join(
+    # TikTok nennt über die Schnittstelle nur die Anzahl. Sind es mehr als abgelesene Texte, steht ein Hinweis oben.
+    texte = {}
+    for k in tiktok_zuschauer():
+        texte[k["thema"]] = texte.get(k["thema"], 0) + 1
+    fehlt = [(t, (v.get("kommentare") or 0) - texte.get(t, 0)) for t, v in tt.get("videos", {}).items()]
+    neu_html = "".join(
+        f'<div class="k tt neu"><div class="m"><b>{n} {"neuer Kommentar" if n == 1 else "neue Kommentare"}</b> · TikTok · {esc(t)}</div>'
+        '<p>Text noch nicht abgelesen. <a href="https://www.tiktok.com/tiktokstudio/comment" target="_blank" rel="noopener">In TikTok Studio lesen ↗</a></p></div>'
+        for t, n in fehlt if n > 0)
+    kommentare_html = neu_html + "".join(
         f'<div class="k {KURZ[k["plattform"]]}"><div class="m"><b>{esc(k.get("name") or "")}</b> · {k["plattform"]} · '
         f'{esc(k.get("thema") or "")} · {k_zeit(k).astimezone():%d.%m. %H:%M}</div>'
         f'<p>{esc(k.get("text") or "") or "<span class=leer>(nur Bild oder Sticker)</span>"}</p></div>'

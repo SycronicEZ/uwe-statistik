@@ -1,6 +1,7 @@
-# Holt stündlich die Zahlen für "Uwe löst das" und veröffentlicht die Kanal-Übersicht (mit Passwort).
+# Holt die Zahlen (stündlich, nach jeder Veröffentlichung um 11 und 19 Uhr zwei Stunden lang etwa alle 10 Minuten)
+# für "Uwe löst das" und veröffentlicht die Kanal-Übersicht (mit Passwort).
 # GitHub hat die Zeitplan-Starts (schedule) für dieses Projekt nicht ausgelöst. Deshalb startet sich
-# der Ablauf selbst neu: Der letzte Schritt wartet knapp eine Stunde und stößt dann den nächsten Lauf an
+# der Ablauf selbst neu: Der letzte Schritt wartet und stößt dann den nächsten Lauf an
 # (workflow_dispatch darf mit dem GITHUB_TOKEN ausgelöst werden). Läuft schon ein anderer Lauf
 # (z. B. von Hand gestartet), hört diese Kette auf und die neuere läuft weiter, so gibt es nie zwei Ketten.
 name: Zahlen holen
@@ -94,24 +95,37 @@ jobs:
       - id: seite
         uses: actions/deploy-pages@v4
 
-  # wartet knapp eine Stunde und startet dann den nächsten Lauf (auch wenn dieser Lauf einen Fehler hatte)
+  # wartet (siehe „Wartezeit“) und startet dann den nächsten Lauf (auch wenn dieser Lauf einen Fehler hatte)
   naechster-lauf:
     needs: [holen, veroeffentlichen]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
+      TZ: Europe/Berlin
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Warten
-        run: sleep 3300
-      - name: Nächsten Lauf starten (nur wenn kein anderer läuft)
+      # Von 11:02 bis 13:00 und von 19:02 bis 21:00 Uhr 7 Minuten (mit Laufzeit etwa alle 10), sonst 55 Minuten,
+      # aber nie über den Beginn des nächsten Zeitfensters hinaus.
+      - name: Wartezeit
+        run: |
+          s=$(( 10#$(date +%H) * 3600 + 10#$(date +%M) * 60 + 10#$(date +%S) ))
+          warten=3300
+          for beginn in 39720 68520; do
+            ende=$(( beginn + 7080 ))
+            if [ "$s" -ge "$beginn" ] && [ "$s" -lt "$ende" ]; then warten=420; fi
+            bis=$(( beginn - s ))
+            if [ "$bis" -gt 0 ] && [ "$bis" -lt "$warten" ]; then warten=$bis; fi
+          done
+          echo "Warte $warten Sekunden"
+          sleep "$warten"
+      - name: Nächsten Lauf starten (nur wenn kein neuerer läuft)
         run: |
           andere=$(gh run list --workflow zahlen.yml --limit 20 --json databaseId,status \
-            --jq "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status != \"completed\")] | length")
+            --jq "[.[] | select(.databaseId > ${{ github.run_id }}) | select(.status != \"completed\")] | length")
           if [ "$andere" -gt 0 ]; then
-            echo "Es läuft schon ein anderer Lauf, diese Kette endet hier."
+            echo "Es läuft schon ein neuerer Lauf, diese Kette endet hier."
           else
             gh workflow run zahlen.yml --ref main
             echo "Nächster Lauf gestartet."

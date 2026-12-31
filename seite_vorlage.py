@@ -44,6 +44,8 @@ code { background:var(--bg2); padding:1px 6px; border-radius:6px; font-size:.9em
 .nav a:hover { background:var(--bg2); color:var(--fg); }
 .tools { display:flex; align-items:center; gap:8px; }
 .icon-btn { border:1px solid var(--line); background:var(--panel); color:var(--fg); width:36px; height:36px; border-radius:10px; cursor:pointer; font-size:16px; display:grid; place-items:center; }
+.fahrplan { font:600 13px system-ui, sans-serif; padding:9px 12px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--fg); text-decoration:none; white-space:nowrap; }
+.fahrplan:hover { border-color:var(--accent); }
 .icon-btn:hover { border-color:var(--accent); }
 #erneuern { display:inline-flex; align-items:center; gap:6px; text-decoration:none; font:600 13px system-ui, sans-serif; padding:9px 14px; border-radius:10px; border:0; background:var(--accent); color:#fff; cursor:pointer; box-shadow:0 6px 16px -8px var(--accent); white-space:nowrap; }
 #erneuern:hover { filter:brightness(1.06); }
@@ -179,6 +181,7 @@ tr.summe th, tr.summe td { border-top:2px solid var(--fg); border-bottom:none; b
 .komm { display:flex; flex-direction:column; gap:10px; }
 .k { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; padding:10px 12px; background:var(--panel2); border:1px solid var(--line); border-radius:12px; border-left:4px solid var(--pc); }
 .k.tt { --pc:var(--c-tt); } .k.yt { --pc:var(--c-yt); } .k.ig { --pc:var(--c-ig); }
+.k.neu { border-style:dashed; border-left-style:solid; } .k a { color:var(--accent); }
 .k .m { color:var(--muted); font-size:12px; grid-column:1/-1; } .k .m b { color:var(--fg); } .k p { margin:0; grid-column:1/-1; }
 
 .fuss { color:var(--muted); font-size:12.5px; display:flex; flex-direction:column; gap:10px; }
@@ -279,7 +282,7 @@ const gh = %%GH%%;
     flaeche.addEventListener("pointerleave", () => { tip.hidden = true; linie.setAttribute("visibility", "hidden"); });
     const tage = (t1 - t0) / 864e5;
     note.textContent = pkt.length < 2 ? "Der Verlauf startet gerade: bei jedem Abruf kommt ein Punkt dazu."
-      : pkt.length + " Messpunkte, " + datum(pkt[0].t) + " bis " + datum(pkt[pkt.length - 1].t) + (tage < 1 ? " · füllt sich stündlich weiter" : "");
+      : pkt.length + " Messpunkte, " + datum(pkt[0].t) + " bis " + datum(pkt[pkt.length - 1].t) + (tage < 1 ? " · füllt sich laufend weiter" : "");
   }
   window.zeichnen = zeichnen;
   document.querySelectorAll("#metriken button").forEach(b => b.addEventListener("click", () => {
@@ -373,7 +376,7 @@ TEMPLATE = r"""<!DOCTYPE html>
     <a href="#ueberblick">Überblick</a><a href="#verlauf">Verlauf</a><a href="#plan">Sendeplan</a><a href="#stil">Stil-Test</a>
     <a href="#top">Bestenliste</a><a href="#videos">Alle Videos</a><a href="#kommentare">Kommentare</a>
   </nav>
-  <div class="tools"><button id="theme" class="icon-btn" type="button" title="Farbschema">◐</button>%%KNOPF%%</div>
+  <div class="tools"><a class="fahrplan" href="http://uwe/" target="_blank" rel="noopener" title="Bewertungsseite am PC, am Handy mit Tailscale">Fahrplan ↗</a><button id="theme" class="icon-btn" type="button" title="Farbschema">◐</button>%%KNOPF%%</div>
 </div></header>
 <main>
   <div class="hero" id="ueberblick">
@@ -413,7 +416,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   <section><div class="shead"><h2>Zuletzt veröffentlicht</h2><p>Die 12 neuesten Veröffentlichungen</p></div>
     <div class="panel"><div class="wrap"><table><thead><tr><th>Veröffentlicht</th><th>Plattform</th><th>Video</th><th class="num">Aufrufe</th><th class="num">Likes</th><th class="num">Komm.</th><th class="num">Ø geschaut</th></tr></thead>
     <tbody>%%ZULETZT%%</tbody></table></div></div></section>
-  <section id="kommentare"><div class="shead"><h2>Neueste Kommentare von Zuschauern</h2><p>Die 10 neuesten, ohne eigene Kommentare. TikTok liest Claude im Studio ab.</p></div>
+  <section id="kommentare"><div class="shead"><h2>Neueste Kommentare von Zuschauern</h2><p>Die 10 neuesten, ohne eigene Kommentare. YouTube und Instagram kommen automatisch. TikTok meldet nur, dass es neue gibt, den Text liest Claude ab.</p></div>
     <div class="komm">%%KOMMENTARE%%</div></section>
   <div class="fuss"><div>Seite gebaut: %%GEBAUT%% · Alle Zahlen kommen automatisch über die offiziellen Schnittstellen. Die Seite lädt sich alle 10 Minuten neu.</div>
     <div>%%STAND%%</div></div>
